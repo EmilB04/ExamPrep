@@ -1,5 +1,6 @@
 import { lessonsFor } from './content'
 import type { Course, Lesson, Question } from './content'
+import { scientificExamBank } from './scientific-exam'
 
 export type Rng = () => number
 export type PoolItem = { lesson: Lesson; question: Question }
@@ -24,8 +25,6 @@ export type ExamFormat =
       kind: 'written'
       title: string
       minutes: number
-      recallPrompts: number
-      questions: number
       summary: string
       advice: string[]
     }
@@ -52,16 +51,15 @@ export const examFormats: Record<string, ExamFormat> = {
   'machine-learning': {
     kind: 'written',
     title: 'Written exam on paper',
-    minutes: 240,
-    recallPrompts: 10,
-    questions: 12,
+    minutes: 180,
     summary:
-      'Four hours, pen and paper, no aids. Write your answers on paper, then mark yourself against model answers.',
+      'Three hours, pen and paper, no aids. Four problems worth 25% each, in the same shape as the December 2025 exam. Write on paper, then mark yourself against model answers.',
     advice: [
-      'Draw neural networks and label inputs, weights, and outputs.',
-      'Set up entropy and information-gain calculations; you do not need to finish the logarithms.',
-      'Work out neural network weights by hand.',
-      'Explain model structures in your own words.',
+      'Problem 1: write the entropy expression for a small table and explain how the root of a decision tree is chosen by information gain.',
+      'Problem 2: construct a neural net (a perceptron) that separates a set of points, and run two gradient descent steps by hand.',
+      'Problem 3: explain every part of a convolutional network from a figure, and the overall architecture.',
+      'Problem 4: explain every part of a recurrent (LSTM) cell from a figure, and the overall architecture.',
+      'Write expressions and formulas; you do not need to finish the numerical calculations.',
     ],
   },
 }
@@ -92,52 +90,25 @@ export function questionPool(course: Course): PoolItem[] {
   )
 }
 
+// Exam-only questions, keyed by lesson id. A course with a bank draws its
+// practice exam from it, so the paper never repeats the lesson quizzes.
+const examBanks: Record<string, Record<string, Question[]>> = {
+  'scientific-methods': scientificExamBank,
+}
+
+export function examPool(course: Course): PoolItem[] {
+  const bank = examBanks[course.id]
+  if (!bank) return questionPool(course)
+  return lessonsFor(course).flatMap((lesson) =>
+    (bank[lesson.id] ?? []).map((question) => ({ lesson, question })),
+  )
+}
+
 export const buildMcqExam = (
   course: Course,
   count: number,
   rng: Rng = Math.random,
-) => shuffle(questionPool(course), rng).slice(0, count)
-
-export type WrittenItem = {
-  id: string
-  part: 'A' | 'B'
-  prompt: string
-  options?: string[]
-  model: string
-  lesson: string
-}
-
-export function buildWrittenExam(
-  course: Course,
-  recallPrompts: number,
-  questions: number,
-  rng: Rng = Math.random,
-): WrittenItem[] {
-  const lessons = lessonsFor(course)
-  const a = shuffle(lessons, rng)
-    .slice(0, recallPrompts)
-    .map<WrittenItem>((lesson) => ({
-      id: `${lesson.id}-recall`,
-      part: 'A',
-      prompt: lesson.recall,
-      model: lesson.recallAnswer,
-      lesson: lesson.title,
-    }))
-  const b = shuffle(
-    questionPool(course).filter((p) => p.lesson.questions),
-    rng,
-  )
-    .slice(0, questions)
-    .map<WrittenItem>(({ lesson, question }) => ({
-      id: question.id,
-      part: 'B',
-      prompt: question.question,
-      options: question.options,
-      model: `${String.fromCharCode(65 + question.answer)}. ${question.options[question.answer]}\n${question.explanation}`,
-      lesson: lesson.title,
-    }))
-  return [...a, ...b]
-}
+) => shuffle(examPool(course), rng).slice(0, count)
 
 export type OralExam = {
   lesson: Lesson

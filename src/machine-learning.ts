@@ -1745,6 +1745,173 @@ const guideQs: Question[] = (guideQuiz as GuideItem[]).map((q, i) => {
 
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* 10. The December 2025 exam, worked through                          */
+/* ------------------------------------------------------------------ */
+
+const pastExamReading = `## How the exam looks
+
+The ITI41720 exam on 12.12.2025 (lecturer Roland Olsson) lasted **3 hours, 09.00-12.00, with no aids**. It had **four problems worth 25% each**. The front page says: *clearly explain your solution to each problem and carefully present all intermediary steps. You do not need to carry out any numerical calculations; it is enough to write the expressions and formulas.*
+
+| Problem | Topic | Lesson to revise |
+| --- | --- | --- |
+| 1 | Entropy of a class column, choosing a decision-tree root | Decision trees, entropy and information gain |
+| 2a | Construct a neural net that classifies 5 points (land/sea) | Perceptrons, XOR and network types |
+| 2b | Two gradient descent steps on y = (x − 2)², η = 0.1, x0 = 4 | Multilayer networks and backpropagation |
+| 3 | Explain a CNN from a figure (28x28 digit, two conv + pool, two dense) | Convolutional networks |
+| 4 | Explain a recurrent neuron from a figure (an LSTM cell) | Recurrent networks, LSTM, attention |
+
+Two of the four problems are "explain this figure". Marks come from naming and explaining every part, so practise talking through a figure in a fixed order: input, each layer, output, then the overall architecture and how it is trained.
+
+## Problem 1: entropy and the root
+
+| Instance | Class | a1 | a2 |
+| --- | --- | --- | --- |
+| 1 | + | T | T |
+| 2 | + | T | T |
+| 3 | − | T | F |
+| 4 | + | F | F |
+| 5 | − | F | T |
+| 6 | − | F | T |
+
+**(a)** Three + and three −, so p = q = 3/6:
+H(S) = −(3/6)·log2(3/6) − (3/6)·log2(3/6) = 1.
+
+**(b)** For each attribute, split the rows, compute each branch's entropy, weight by branch size and subtract from H(S):
+
+- a1 = T: rows 1-3 (2+, 1−), H = −(2/3)log2(2/3) − (1/3)log2(1/3) ≈ 0.918. a1 = F: rows 4-6 (1+, 2−), same entropy ≈ 0.918. Remainder = (3/6)·0.918 + (3/6)·0.918 ≈ 0.918. **Gain(a1) ≈ 0.082.**
+- a2 = T: rows 1, 2, 5, 6 (2+, 2−), H = 1. a2 = F: rows 3, 4 (1+, 1−), H = 1. Remainder = (4/6)·1 + (2/6)·1 = 1. **Gain(a2) = 0.**
+
+a1 has the larger information gain, so **a1 is the root**. Then repeat in each branch with the remaining attribute, stopping when a branch is pure or no attributes are left.
+
+## Problem 2: a hand-built net and gradient descent
+
+**(a)** Points: land (3, 3), (−1, 0), (2, 1); sea (1, 3), (−1, 3).
+
+1. Plot them. The sea points lie high up and to the left, so one straight line separates the classes: the data are **linearly separable** and a single perceptron is enough.
+2. Choose a line, e.g. x − 2y + 4 = 0, so w1 = 1, w2 = −2, b = 4.
+3. Output land if w1·x + w2·y + b > 0 (step activation), otherwise sea.
+4. Check: (3, 3) → 1 land; (−1, 0) → 3 land; (2, 1) → 4 land; (1, 3) → −1 sea; (−1, 3) → −3 sea. All correct.
+
+Any separating line earns the marks if the steps are shown. You may also describe running the perceptron learning rule w ← w + η(t − o)x until no errors remain.
+
+**(b)** y = (x − 2)², so dy/dx = 2(x − 2), and x ← x − η·dy/dx with η = 0.1:
+
+- x0 = 4: gradient 2(4 − 2) = 4, x1 = 4 − 0.1·4 = **3.6**.
+- x1 = 3.6: gradient 2(1.6) = 3.2, x2 = 3.6 − 0.32 = **3.28**.
+
+The steps move toward the minimum at x = 2 and shrink as the gradient shrinks.
+
+## Problem 3: the CNN figure
+
+The figure: INPUT (28x28x1) → Conv_1 (5x5 kernel, valid padding) → n1 channels (24x24xn1) → Max-Pooling (2x2) → 12x12xn1 → Conv_2 (5x5, valid) → 8x8xn2 → Max-Pooling (2x2) → 4x4xn2 → flatten → fc_3 (fully connected, ReLU, n3 units) → fc_4 (fully connected, with dropout) → 10 outputs (digits 0-9).
+
+Explain each part:
+
+- **Convolution:** n1 learned 5x5 filters slide over the image; each output is a weighted sum plus bias, followed by ReLU. Weights are shared across positions, so a feature is detected anywhere and there are only (5·5·1 + 1)·n1 parameters. Valid padding means no zero border, so 28 − 5 + 1 = 24.
+- **Max-pooling 2x2:** keep the maximum of each 2x2 block, halving the size (24 → 12). No parameters; adds some translation invariance.
+- **Conv_2:** each filter covers all n1 channels: (5·5·n1 + 1)·n2 parameters, 12 − 5 + 1 = 8. Deeper filters combine simple features (edges) into shapes.
+- **Flatten:** 4·4·n2 numbers become one vector.
+- **fc_3:** dense layer with ReLU, (16·n2 + 1)·n3 parameters.
+- **fc_4 with dropout:** dropout randomly removes units during training to reduce overfitting. 10 outputs with softmax give class probabilities.
+- **Overall:** a LeNet-style feature extractor (conv + pool twice) followed by a classifier (dense layers), trained with cross-entropy loss, backpropagation and gradient descent on MNIST-like digits.
+
+## Problem 4: the recurrent neuron
+
+The figure is an **LSTM cell**. Inputs: previous cell state C(t−1) (top, orange), previous hidden state h(t−1) and input data x(t). Outputs: new cell state C(t) and new hidden state h(t). Legend: × pointwise multiplication, + pointwise addition, σ sigmoid layer, tanh layer, and a pointwise tanh that has no weights.
+
+- **Forget gate** f = σ(W_f[h(t−1), x(t)] + b_f): multiplies C(t−1), deciding what to keep (1) or forget (0).
+- **Input gate** i = σ(...) and **candidate** C̃ = tanh(...): their product is added to the cell state.
+- **Cell update:** C(t) = f ⊙ C(t−1) + i ⊙ C̃.
+- **Output gate** o = σ(...): h(t) = o ⊙ tanh(C(t)).
+- **Overall:** the same cell (same weights) is applied at every time step; trained with backpropagation through time. The cell state is only changed by × and +, so gradients survive over many steps: the LSTM fixes the vanishing-gradient problem of plain RNNs.
+
+The final exam practice for this course gives you this paper under exam conditions, or a fresh one in the same shape with new numbers.`
+
+const pastExamQs: Question[] = build('ml-past-exam', [
+  [
+    'In the 2025 table, the class column has three + and three −. What is its entropy?',
+    ['0', '0.5', '1', '3'],
+    2,
+    'p = q = 1/2, and −(1/2)log2(1/2) − (1/2)log2(1/2) = 1 bit, the maximum for two classes.',
+    'Equal split.',
+  ],
+  [
+    'Why is a2 a bad root for the 2025 tree?',
+    [
+      'Both its branches still have entropy 1, so its information gain is 0',
+      'It has more T values than F values',
+      'It is the second column',
+      'Its branches are pure',
+    ],
+    0,
+    'a2 = T gives (2+, 2−) and a2 = F gives (1+, 1−): both branches are as mixed as the whole set, so splitting on a2 gains nothing. a1 gains about 0.082.',
+    'Look at the class balance inside each branch.',
+  ],
+  [
+    'Which weights and bias give a perceptron that classifies all five 2025 land/sea points correctly (land if w1·x + w2·y + b > 0)?',
+    [
+      'w1 = 1, w2 = −2, b = 4',
+      'w1 = 0, w2 = 1, b = 0',
+      'w1 = 1, w2 = 1, b = 0',
+      'w1 = −1, w2 = 0, b = 2',
+    ],
+    0,
+    'x − 2y + 4 gives 1, 3, 4 for the land points and −1, −3 for the sea points. Option B would call the sea points land; C calls (1, 3) land; D calls (−1, 3) land.',
+    'Check (1, 3), which is sea, and (3, 3), which is land.',
+  ],
+  [
+    'Gradient descent on y = (x − 2)² with η = 0.1 from x0 = 4. What is x2?',
+    ['3.6', '3.28', '3.2', '2'],
+    1,
+    'dy/dx = 2(x − 2). x1 = 4 − 0.1·4 = 3.6; x2 = 3.6 − 0.1·3.2 = 3.28.',
+    'Do two updates, recomputing the gradient each time.',
+  ],
+  [
+    'In the 2025 CNN, a 28x28 input goes through a 5x5 convolution with valid padding and then 2x2 max-pooling. What is the spatial size after pooling?',
+    ['14x14', '12x12', '24x24', '13x13'],
+    1,
+    'Valid padding: 28 − 5 + 1 = 24. Pooling 2x2 with stride 2 halves it to 12.',
+    'Valid padding shrinks by kernel − 1.',
+  ],
+  [
+    'What does the dropout on fc_4 in the 2025 CNN figure do?',
+    [
+      'Randomly disables units during training to reduce overfitting',
+      'Removes the smallest weights after training',
+      'Halves the image resolution',
+      'Turns scores into probabilities',
+    ],
+    0,
+    'Dropout is a regulariser used only during training; pooling reduces resolution and softmax gives probabilities.',
+    'It is a regularisation technique.',
+  ],
+  [
+    'In the LSTM figure, which operation updates the cell state with new information?',
+    [
+      'Pointwise addition of (input gate × tanh candidate)',
+      'Pointwise multiplication by the output gate',
+      'A sigmoid layer applied to the cell state',
+      'Concatenating x(t) with C(t−1)',
+    ],
+    0,
+    'C(t) = f ⊙ C(t−1) + i ⊙ C̃. The output gate only shapes h(t).',
+    'Look for the + on the top line.',
+  ],
+  [
+    'Why does the LSTM cell state help against vanishing gradients?',
+    [
+      'It is changed only by pointwise × and +, so gradients pass back through time without repeated squashing',
+      'It uses ReLU everywhere',
+      'It has no weights at all',
+      'It processes the whole sequence in parallel',
+    ],
+    0,
+    'In a vanilla RNN the gradient is multiplied by weights and activation derivatives at every step. The additive cell path (with the forget gate near 1) lets it flow far back.',
+    'Follow the orange line.',
+  ],
+])
+
 export const mlLessons: Lesson[] = [
   make(
     'ml-trees-entropy',
@@ -1933,7 +2100,28 @@ export const mlLessons: Lesson[] = [
     guideReading,
     guideQs,
   ),
+  make(
+    'ml-past-exam-2025',
+    {
+      title: 'The December 2025 exam, worked through',
+      eyebrow: 'Past exam · 4 problems x 25%',
+      intro:
+        'See exactly what the last exam asked, with full worked solutions to all four problems.',
+      takeaway:
+        'Three hours, no aids, four problems: entropy and the tree root, a hand-built perceptron plus gradient descent, explain a CNN figure, explain an LSTM figure. Show every step; arithmetic may be left unfinished.',
+      recall:
+        'List the four problems of the 2025 exam and the key steps of each solution.',
+      recallAnswer:
+        '1: entropy of the class column, then information gain per attribute and pick the largest as root. 2a: plot, show linear separability, pick a line, write weights, bias and step activation, verify points; 2b: derivative, then x <- x - eta*gradient twice. 3: explain conv (kernel, padding, weight sharing, output size), pooling, flatten, dense ReLU, dropout, softmax and the overall LeNet-style design. 4: explain LSTM cell and hidden state, forget/input/output gates, candidate, the update equations and why it fixes vanishing gradients.',
+      provenance:
+        'ITI41720 exam paper, 12.12.2025 (ITI41720_2025.pdf). The problems are copied from the paper; the worked solutions were written by Claude and are not official.',
+      caution:
+        'These are model answers, not the official marking guide. The CNN figure leaves n1, n2 and n3 open, so answer with symbols.',
+    },
+    pastExamReading,
+    pastExamQs,
+  ),
 ]
 
 export const mlExamNotice =
-  'Exam (from the last lecture): on paper, 3 hours, no aids. Expect to draw neural networks, set up entropy calculations and decision trees, determine neural network weights, and explain structures. Not expected: working out logarithms or finishing calculations. Previous exams will be shared by Marius.'
+  'Exam: on paper, 3 hours, no aids, four problems worth 25% each. The December 2025 paper asked for an entropy calculation and decision-tree root, a hand-built perceptron plus two gradient descent steps, and explanations of a CNN figure and an LSTM figure. Write expressions and formulas; finishing logarithms and other calculations is not required.'
