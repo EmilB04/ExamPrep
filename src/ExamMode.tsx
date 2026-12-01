@@ -5,13 +5,15 @@ import type { Course } from './content'
 import {
   buildMcqExam,
   buildOralExam,
-  buildWrittenExam,
   examFormats,
   formatClock,
-  questionPool,
+  examPool,
   scoreMcq,
 } from './exam'
 import type { ExamFormat } from './exam'
+import { PaperFigureView } from './ExamFigures'
+import { paperInstructions, past2025Paper, practicePaper } from './ml-paper'
+import type { MlPaper, PaperPart, PaperProblem, PaperTable } from './ml-paper'
 
 // Counts down to a fixed deadline so a throttled background tab stays accurate.
 function useCountdown(seconds: number, running: boolean, onEnd: () => void) {
@@ -76,7 +78,7 @@ export function ExamMode({
       ) : format.kind === 'oral' ? (
         <OralExamSession course={course} format={format} onExit={onExit} />
       ) : (
-        <WrittenExam course={course} format={format} onExit={onExit} />
+        <WrittenExam format={format} onExit={onExit} />
       )}
     </div>
   )
@@ -114,7 +116,7 @@ function McqExam({
         <h2>Before you start</h2>
         <ul>
           <li>
-            {Math.min(format.questions, questionPool(course).length)} questions,{' '}
+            {Math.min(format.questions, examPool(course).length)} questions,{' '}
             {format.minutes} minutes.
           </li>
           <li>
@@ -329,18 +331,63 @@ function MarkButtons({
   )
 }
 
+function PaperTableView({ table }: { table: PaperTable }) {
+  return (
+    <table className="ml-table paper-table">
+      <thead>
+        <tr>
+          {table.head.map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {table.rows.map((r, i) => (
+          <tr key={i}>
+            {r.map((c, j) => (
+              <td key={j}>{c}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+const partName = (p: PaperProblem, part: PaperPart) =>
+  `${p.id.slice(1)}${part.label ? ` (${part.label})` : ''}`
+
+function ProblemView({ problem }: { problem: PaperProblem }) {
+  return (
+    <section className="panel exam-part paper-problem">
+      <h2>
+        {problem.id.slice(1)}. {problem.title}{' '}
+        <span className="paper-weight">({problem.weight}%)</span>
+      </h2>
+      <p>{problem.intro}</p>
+      {problem.table && <PaperTableView table={problem.table} />}
+      {problem.figure && <PaperFigureView figure={problem.figure} />}
+      {problem.parts.map((part) => (
+        <div key={part.label} className="paper-part">
+          <p>
+            {part.label && <strong>({part.label}) </strong>}
+            {part.prompt}
+          </p>
+          {part.table && <PaperTableView table={part.table} />}
+        </div>
+      ))}
+    </section>
+  )
+}
+
 function WrittenExam({
-  course,
   format,
   onExit,
 }: {
-  course: Course
   format: Format<'written'>
   onExit: () => void
 }) {
-  const [paper, setPaper] = useState<ReturnType<
-    typeof buildWrittenExam
-  > | null>(null)
+  const [paper, setPaper] = useState<MlPaper | null>(null)
   const [marking, setMarking] = useState(false)
   const [marks, setMarks] = useState<Record<string, Mark>>({})
   const left = useCountdown(format.minutes * 60, !!paper && !marking, () =>
@@ -352,14 +399,10 @@ function WrittenExam({
         <h2>Before you start</h2>
         <ul>
           <li>
-            {format.minutes / 60} hours. Put your phone and notes away and use
-            pen and paper.
+            {format.minutes / 60} hours. No aids: put your phone and notes away
+            and use pen and paper.
           </li>
-          <li>
-            Part A has short explanations, part B has questions where you should
-            justify your answer.
-          </li>
-          <li>Expect to:</li>
+          <li>Four problems, 25% each:</li>
           {format.advice.map((a) => (
             <li key={a} className="exam-sub">
               {a}
@@ -367,16 +410,20 @@ function WrittenExam({
           ))}
           <li>When time runs out, mark yourself against the model answers.</li>
         </ul>
-        <ActionButton
-          className="primary-button"
-          onClick={() =>
-            setPaper(
-              buildWrittenExam(course, format.recallPrompts, format.questions),
-            )
-          }
-        >
-          Start exam <ArrowRight size={15} />
-        </ActionButton>
+        <div className="exam-actions">
+          <ActionButton
+            className="primary-button"
+            onClick={() => setPaper(practicePaper())}
+          >
+            Start new practice paper <ArrowRight size={15} />
+          </ActionButton>
+          <ActionButton
+            className="secondary-button"
+            onClick={() => setPaper(past2025Paper())}
+          >
+            Sit the December 2025 exam
+          </ActionButton>
+        </div>
       </div>
     )
   if (!marking)
@@ -391,66 +438,74 @@ function WrittenExam({
             Finish and mark
           </ActionButton>
         </div>
-        {(['A', 'B'] as const).map((part) => (
-          <section key={part} className="exam-part">
-            <h2>
-              Part {part}
-              {part === 'A' ? ' · Explain' : ' · Answer and justify'}
-            </h2>
-            <ol>
-              {paper
-                .filter((p) => p.part === part)
-                .map((p) => (
-                  <li key={p.id}>
-                    <p>{p.prompt}</p>
-                    {p.options && (
-                      <ul className="exam-options">
-                        {p.options.map((o, i) => (
-                          <li key={i}>
-                            <strong>{String.fromCharCode(65 + i)}.</strong> {o}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-            </ol>
-          </section>
+        <p className="paper-instructions">{paperInstructions}</p>
+        {paper.problems.map((p) => (
+          <ProblemView key={p.id} problem={p} />
         ))}
       </div>
     )
-  const marked = paper.filter((p) => marks[p.id])
-  const score = paper.reduce(
-    (n, p) => n + (marks[p.id] ? markPoints[marks[p.id]] : 0),
+  const parts = paper.problems.flatMap((problem) =>
+    problem.parts.map((part) => ({
+      problem,
+      part,
+      key: `${problem.id}${part.label}`,
+    })),
+  )
+  const score = parts.reduce(
+    (n, { part, key }) =>
+      n + (marks[key] ? markPoints[marks[key]] * part.points : 0),
     0,
   )
+  const marked = parts.filter((p) => marks[p.key]).length
   return (
     <div className="exam-results">
       <div className="panel" role="status">
-        <h2>
-          Self-marked: {score} / {paper.length}
-        </h2>
+        <h2>Self-marked: {score} / 100</h2>
         <p>
-          {marked.length} of {paper.length} marked. Be strict: a model answer
-          you only half remember is a partial.
+          {marked} of {parts.length} parts marked. Be strict: compare against
+          the marking points under each model answer. A model answer you only
+          half remember is a partial.
         </p>
+        <ul className="exam-breakdown">
+          {paper.problems.map((p) => (
+            <li key={p.id}>
+              <span>
+                {p.id.slice(1)}. {p.title}
+              </span>
+              <span>
+                {p.parts.reduce(
+                  (n, part) =>
+                    n +
+                    (marks[`${p.id}${part.label}`]
+                      ? markPoints[marks[`${p.id}${part.label}`]] * part.points
+                      : 0),
+                  0,
+                )}{' '}
+                / {p.weight}
+              </span>
+            </li>
+          ))}
+        </ul>
         <div className="exam-actions">
           <ActionButton className="secondary-button" onClick={onExit}>
             Back to course
           </ActionButton>
         </div>
       </div>
-      {paper.map((p, i) => (
-        <div key={p.id} className="panel exam-review">
+      {parts.map(({ problem, part, key }) => (
+        <div key={key} className="panel exam-review">
           <p className="quiz-counter">
-            {i + 1}. {p.lesson}
+            Problem {partName(problem, part)} · {part.points} points
           </p>
-          <h3>{p.prompt}</h3>
-          <p className="exam-model">{p.model}</p>
+          <h3>{part.prompt}</h3>
+          {part.label !== 'b' && problem.figure && (
+            <PaperFigureView figure={problem.figure} />
+          )}
+          <p className="exam-model">{part.model}</p>
           <MarkButtons
-            name={`question ${i + 1}`}
-            value={marks[p.id]}
-            onChange={(m) => setMarks((s) => ({ ...s, [p.id]: m }))}
+            name={`problem ${partName(problem, part)}`}
+            value={marks[key]}
+            onChange={(m) => setMarks((s) => ({ ...s, [key]: m }))}
           />
         </div>
       ))}

@@ -15,12 +15,12 @@ it('runs a timed multiple-choice exam and shows results only after hand in', () 
   render(<ExamMode course={course('scientific-methods')} onExit={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: /Start exam/ }))
   expect(screen.getByRole('timer').textContent).toContain('2:00:00')
-  expect(screen.getByText('0 / 47 answered')).toBeTruthy()
+  expect(screen.getByText('0 / 50 answered')).toBeTruthy()
   fireEvent.click(screen.getAllByRole('radio')[0])
-  expect(screen.getByText('1 / 47 answered')).toBeTruthy()
+  expect(screen.getByText('1 / 50 answered')).toBeTruthy()
   expect(screen.queryByText(/Correct:/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Hand in' }))
-  expect(screen.getByRole('status').textContent).toContain('46 questions')
+  expect(screen.getByRole('status').textContent).toContain('49 questions')
   fireEvent.click(screen.getByRole('button', { name: 'Confirm hand in' }))
   expect(
     screen.getByRole('heading', { name: /^\d+ \/ \d+ correct/ }),
@@ -38,16 +38,31 @@ it('hands in automatically when time runs out', () => {
   ).toBeTruthy()
 })
 
-it('runs a four-hour written exam and lets you mark yourself', () => {
+it('runs the three-hour December 2025 paper and marks it out of 100', () => {
   render(<ExamMode course={course('machine-learning')} onExit={() => {}} />)
-  fireEvent.click(screen.getByRole('button', { name: /Start exam/ }))
-  expect(screen.getByRole('timer').textContent).toContain('4:00:00')
-  expect(screen.getByText(/Part A/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Finish and mark' }))
-  fireEvent.click(screen.getAllByRole('button', { name: 'Got it' })[0])
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Sit the December 2025 exam' }),
+  )
+  expect(screen.getByRole('timer').textContent).toContain('3:00:00')
   expect(
-    screen.getByRole('heading', { name: /Self-marked: 1 \/ 22/ }),
+    screen.getByRole('heading', { name: /Decision trees and entropy/ }),
   ).toBeTruthy()
+  expect(screen.getAllByRole('img')).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Finish and mark' }))
+  // Problem 1 (a) is worth 10, (b) 15; mark (a) right and (b) partly.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Got it' })[0])
+  fireEvent.click(screen.getAllByRole('button', { name: 'Partly' })[1])
+  expect(
+    screen.getByRole('heading', { name: 'Self-marked: 17.5 / 100' }),
+  ).toBeTruthy()
+})
+
+it('starts a fresh practice paper with four problems', () => {
+  render(<ExamMode course={course('machine-learning')} onExit={() => {}} />)
+  fireEvent.click(
+    screen.getByRole('button', { name: /Start new practice paper/ }),
+  )
+  expect(screen.getAllByText('(25%)')).toHaveLength(4)
 })
 
 it('draws an oral topic, times the presentation, then asks follow-ups', () => {

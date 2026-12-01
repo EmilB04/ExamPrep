@@ -3342,3 +3342,100 @@ textarea {
   gap: 10px;
   align-items: center;
 }
+
+/* Machine Learning written paper */
+.paper-instructions {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.paper-problem p {
+  line-height: 1.65;
+  font-size: 14px;
+}
+.paper-weight {
+  color: var(--muted);
+  font-weight: 500;
+}
+.paper-part {
+  margin-top: 14px;
+}
+.paper-table {
+  width: auto;
+  min-width: 280px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.paper-figure {
+  margin: 16px 0;
+  overflow-x: auto;
+}
+.paper-figure svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 10px;
+}
+.paper-figure text {
+  fill: currentColor;
+}
+.paper-figure .maps rect,
+.paper-figure .input,
+.paper-figure .flatten {
+  fill: var(--violet-tint);
+  stroke: var(--violet);
+  stroke-width: 1;
+}
+.paper-figure .input {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+}
+.paper-figure .wire {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+.paper-figure .unit {
+  fill: var(--green);
+}
+.paper-figure .out {
+  fill: var(--orange);
+}
+.paper-figure .cellbox {
+  fill: var(--surface-soft);
+  stroke: var(--line-strong);
+}
+.paper-figure .cell,
+.paper-figure .hidden {
+  fill: none;
+  stroke-width: 2.5;
+}
+.paper-figure .cell {
+  stroke: var(--orange);
+}
+.paper-figure .hidden {
+  stroke: var(--violet);
+}
+.paper-figure .op {
+  fill: var(--orange-tint);
+  stroke: var(--orange);
+}
+.paper-figure .layer {
+  fill: var(--green-tint);
+  stroke: var(--green);
+}
+.paper-figure .state {
+  stroke-width: 1.5;
+}
+.paper-figure .state.c {
+  fill: var(--orange-tint);
+  stroke: var(--orange);
+}
+.paper-figure .state.h,
+.paper-figure .state.x {
+  fill: var(--violet-tint);
+  stroke: var(--violet);
+}

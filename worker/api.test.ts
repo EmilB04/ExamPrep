@@ -212,7 +212,7 @@ it('registers with username + PIN, issues a rotated opaque session and a one-tim
   expect(response.status).toBe(200)
   const cookie = response.headers.get('set-cookie')!
   expect(cookie).toContain('__Host-masterprep_session=')
-  expect(cookie).toContain('HttpOnly; Secure; SameSite=Lax; Max-Age=3600')
+  expect(cookie).toContain('HttpOnly; Secure; SameSite=Lax; Max-Age=2592000')
   expect(cookie).not.toContain('Domain=')
   const body = await response.json()
   expect(body.user).toEqual({ id: 'Kari', username: 'Kari' })
@@ -263,7 +263,16 @@ it('logs in with the right PIN, hides which names exist, and locks after five wr
   await auth({ action: 'register', username: 'Kari', pin: '4821' })
   const ok = await auth({ action: 'login', username: 'KARI', pin: '4821' })
   expect(ok.status).toBe(200)
-  expect((await ok.json()).user.username).toBe('Kari')
+  const sessionCookie = ok.headers.get('set-cookie')!
+  expect(sessionCookie).toContain('Max-Age=2592000')
+  const session = await ok.json()
+  expect(session.user.username).toBe('Kari')
+  const token = sessionCookie.split(';')[0].split('=')[1]
+  const row = sqlite
+    .prepare('SELECT created_at, expires_at FROM app_sessions WHERE token_hash = ?')
+    .get(await hashToken(token))!
+  expect(row.expires_at).toBe(Number(row.created_at) + 2_592_000)
+  expect(session.expiresAt).toBe(row.expires_at)
   const unknown = await auth({
     action: 'login',
     username: 'Nobody',

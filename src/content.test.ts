@@ -8,7 +8,7 @@ describe('Complex Systems import', () => {
     const lessons = lessonsFor(course)
     expect(lessons).toHaveLength(9)
     expect(lessons.flatMap((l) => l.questions!)).toHaveLength(102)
-    expect(new Set(lessonCourses.map((c) => c.lesson.id)).size).toBe(23)
+    expect(new Set(lessonCourses.map((c) => c.lesson.id)).size).toBe(24)
     expect(lessons.map((l) => l.id)).toEqual(
       Array.from({ length: 9 }, (_, i) => `cs-lecture-${i + 1}`),
     )
@@ -60,12 +60,13 @@ describe('Scientific Methods lessons', () => {
 
 describe('Machine Learning lessons', () => {
   const course = courses.find((c) => c.id === 'machine-learning')!
-  it('has nine source-based lessons plus the starter, with valid questions', () => {
+  it('has ten source-based lessons plus the starter, with valid questions', () => {
     const lessons = lessonsFor(course)
-    expect(lessons).toHaveLength(10)
-    expect(lessons[9].id).toBe('ml-generalisation')
-    const real = lessons.slice(0, 9)
-    expect(real.flatMap((l) => l.questions!)).toHaveLength(122)
+    expect(lessons).toHaveLength(11)
+    expect(lessons[9].id).toBe('ml-past-exam-2025')
+    expect(lessons[10].id).toBe('ml-generalisation')
+    const real = lessons.slice(0, 10)
+    expect(real.flatMap((l) => l.questions!)).toHaveLength(130)
     const ids = real.flatMap((l) => l.questions!.map((q) => q.id))
     expect(new Set(ids).size).toBe(ids.length)
     for (const lesson of real) {
