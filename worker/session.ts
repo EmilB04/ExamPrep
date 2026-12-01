@@ -9,7 +9,7 @@ export type Session = {
   expiresAt: number
 }
 const cookieName = '__Host-masterprep_session'
-const maxAge = 3600
+const maxAge = 30 * 24 * 60 * 60
 const maxSessions = 5
 export const randomToken = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
